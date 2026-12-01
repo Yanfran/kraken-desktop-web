@@ -329,7 +329,7 @@ const ResultStep = ({
     <div className="result-step">
       <div className="result-step__container">
         <p className="result-step__title">
-          {t('calculator.shipment_from')} {originCountry === 'US' ? '🇺🇸 Estados Unidos' : originCountry}
+          {t('calculator.shipment_from')} {({ US: '🇺🇸 Estados Unidos', CN: '🇨🇳 China', ES: '🇪🇸 España' }[originCountry] || originCountry)}
           {' '}{t('calculator.to')} {selectedState?.label} 🇻🇪
         </p>
 

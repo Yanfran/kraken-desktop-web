@@ -129,9 +129,9 @@ const Calculator = () => {
     
     console.log('Dimensiones parseadas:', lengthNum, widthNum, heightNum); // Debug
     
-    // ✅ Validación corregida: Solo si es China Y faltan dimensiones
-    if (state.calculation.originCountry === 'CN' && (lengthNum <= 0 || widthNum <= 0 || heightNum <= 0)) {
-      toast.error(t('calculator.error_china_dimensions'));
+    // ✅ Validación: China y España requieren dimensiones mayores a 0
+    if ((state.calculation.originCountry === 'CN' || state.calculation.originCountry === 'ES') && (lengthNum <= 0 || widthNum <= 0 || heightNum <= 0)) {
+      toast.error(t(state.calculation.originCountry === 'ES' ? 'calculator.error_spain_dimensions' : 'calculator.error_china_dimensions'));
       return;
     }
      
@@ -151,9 +151,9 @@ const Calculator = () => {
         dimensionUnit: state.calculation.dimensionUnit,
         paisOrigen: state.calculation.originCountry, // 🆕 ENVIAR PAÍS DE ORIGEN
         dimensions: {
-          length: parseFloat(state.calculation.dimensions.length) || 0,
-          width: parseFloat(state.calculation.dimensions.width) || 0,
-          height: parseFloat(state.calculation.dimensions.height) || 0,
+          length: lengthNum,
+          width: widthNum,
+          height: heightNum,
         },
       };            
       

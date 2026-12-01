@@ -547,6 +547,7 @@
     "error_select_content": "Please select at least one content type",
     "error_complete_fields": "Please complete all required fields",
     "error_china_dimensions": "For packages from China, all dimensions are required and must be greater than 0",
+    "error_spain_dimensions": "For packages from Spain, all dimensions are required and must be greater than 0",
     "success_calculated": "Quote calculated successfully",
     "origin_country": "Origin Country",
     "destination_country": "Destination Country",

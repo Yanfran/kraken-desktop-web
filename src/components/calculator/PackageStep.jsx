@@ -47,11 +47,9 @@ const PackageStep = ({
     return parseFloat(formattedValue) || 0;
   };
 
-  // 🆕 LÓGICA CORREGIDA: Dimensiones solo si FOB > 100 (para ambos países)
+  // 🆕 Mostrar dimensiones para China y España (ambos usan mayor entre real y volumétrico)
   const shouldShowDimensions = () => {
-    const fobValue = parseFormattedValue(declaredValue);
-    // ✅ Condición: Debe ser China Y el valor mayor a 100
-    const showDims = originCountry === 'CN';    
+    const showDims = originCountry === 'CN' || originCountry === 'ES';
     return showDims;
   };
 
