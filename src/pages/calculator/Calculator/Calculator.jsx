@@ -24,8 +24,8 @@ const getInitialCalculation = () => ({
   content: '',
   contenidos: [],
   weight: '',
-  weightUnit: 'kg',
-  dimensionUnit: 'cm',
+  weightUnit: 'lb',
+  dimensionUnit: 'in',
   dimensions: {
     length: '',
     width: '',
@@ -193,14 +193,16 @@ const Calculator = () => {
     }));
   };
 
-  // 🆕 Handler para cambio de país de origen
-  const handleOriginCountryChange = (newCountry) => {      
-    // Limpiar dimensiones al cambiar de país
+  // 🆕 Handler para cambio de país de origen (fija unidades por país como krakenAdmin)
+  const handleOriginCountryChange = (newCountry) => {
+    const isUS = newCountry === 'US';
     setState(prev => ({
       ...prev,
       calculation: {
         ...prev.calculation,
         originCountry: newCountry,
+        weightUnit: isUS ? 'lb' : 'kg',
+        dimensionUnit: isUS ? 'in' : 'cm',
         dimensions: {
           length: '',
           width: '',
@@ -233,6 +235,9 @@ const Calculator = () => {
   };
 
   const handleWeightUnitToggle = () => {
+    // Solo USA permite alternar manualmente entre lb (inicio) y kg (secundario)
+    if (state.calculation.originCountry !== 'US') return;
+
     const currentWeight = parseFloat(state.calculation.weight) || 0;
     const newUnit = state.calculation.weightUnit === 'kg' ? 'lb' : 'kg';
     let newWeight = currentWeight;

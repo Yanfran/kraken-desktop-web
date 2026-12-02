@@ -118,28 +118,33 @@ const PackageStep = ({
                 className={`package-step__input ${isCalculating ? 'package-step__input--disabled' : ''}`}
               />
 
-              {/* 👇 CONTENEDOR SOLO PARA EL SWITCHER, ABAJO Y A LA DERECHA 👇 */}
-              <div className="package-step__switcher-container">
-                <div className="package-step__unit-switcher">
-                  <button
-                    type="button"
-                    className={`package-step__switcher-option ${weightUnit === 'kg' ? 'package-step__switcher-option--active' : ''}`}
-                    onClick={() => weightUnit !== 'kg' && onWeightUnitToggle()}
-                    disabled={isCalculating}
-                  >
-                    kg
-                  </button>
-                  <button
-                    type="button"
-                    className={`package-step__switcher-option ${weightUnit === 'lb' ? 'package-step__switcher-option--active' : ''}`}
-                    onClick={() => weightUnit !== 'lb' && onWeightUnitToggle()}
-                    disabled={isCalculating}
-                  >
-                    lb
-                  </button>
+              {/* Switch manual de unidades solo para USA (lb por defecto, kg secundario); CN y ES fijos en kg */}
+              {originCountry === 'US' ? (
+                <div className="package-step__switcher-container">
+                  <div className="package-step__unit-switcher">
+                    <button
+                      type="button"
+                      className={`package-step__switcher-option ${weightUnit === 'lb' ? 'package-step__switcher-option--active' : ''}`}
+                      onClick={() => weightUnit !== 'lb' && onWeightUnitToggle()}
+                      disabled={isCalculating}
+                    >
+                      lb
+                    </button>
+                    <button
+                      type="button"
+                      className={`package-step__switcher-option ${weightUnit === 'kg' ? 'package-step__switcher-option--active' : ''}`}
+                      onClick={() => weightUnit !== 'kg' && onWeightUnitToggle()}
+                      disabled={isCalculating}
+                    >
+                      kg
+                    </button>
+                  </div>
                 </div>
-              </div>
-              {/* 👆 FIN CONTENEDOR DEL SWITCHER 👆 */}
+              ) : (
+                <span className="package-step__unit-label">
+                  {t('calculator.unit_label')}: {weightUnit}
+                </span>
+              )}
             </div>
 
 
