@@ -13,6 +13,7 @@ import {
 import styles from './GuideDetail.module.scss';
 import clsx from 'clsx';
 import CustomAlert from '../../components/common/CustomAlert/CustomAlert';
+import { consolidateStatusHistory } from '../../utils/statusHistoryUtils';
 
 import {
   IoCheckmarkCircleOutline,
@@ -286,38 +287,8 @@ export default function GuideDetail() {
     return idEstatus >= 8;
   };
 
-  const consolidateHistorial = (historial) => {
-    if (!historial || historial.length === 0) return [];
-
-    const DEDUP_STATUSES = ['procesado', 'llegó a venezuela', 'llego a venezuela'];
-    const result = [];
-    let lastDedupEntry = null;
-    let lastDedupKey   = null;
-
-    for (const entry of historial) {
-      const estatusLower = entry.estatus?.toLowerCase().trim();
-      const isDedupable  = DEDUP_STATUSES.includes(estatusLower);
-
-      if (isDedupable) {
-        if (lastDedupKey && lastDedupKey !== estatusLower) {
-          result.push(lastDedupEntry);
-        }
-        lastDedupEntry = entry;
-        lastDedupKey   = estatusLower;
-      } else {
-        if (lastDedupEntry) {
-          result.push(lastDedupEntry);
-          lastDedupEntry = null;
-          lastDedupKey   = null;
-        }
-        result.push(entry);
-      }
-    }
-
-    if (lastDedupEntry) result.push(lastDedupEntry);
-
-    return result;
-  };
+  const consolidateHistorial = (historial) =>
+    consolidateStatusHistory(historial, { newestFirst: true });
 
   // ── Guards ────────────────────────────────────────────────────────────
   if (isLoading) {
@@ -354,10 +325,10 @@ export default function GuideDetail() {
   const trackingDisplay = trackingEscaneado ?? trackings?.[0] ?? null;
 
   const historialFiltrado = (historialEstatus ?? []).filter(h => h.estatus !== 'Incidencia');
-  const estatusDisplay = estatus === 'Incidencia'
-    ? (historialFiltrado[historialFiltrado.length - 1]?.estatus ?? 'En proceso')
-    : (estatus || 'En proceso');
   const consolidatedHistorial = consolidateHistorial(historialFiltrado);
+  const estatusDisplay = estatus === 'Incidencia'
+    ? (consolidatedHistorial[0]?.estatus ?? 'En proceso')
+    : (estatus || 'En proceso');
 
   // ── Render ────────────────────────────────────────────────────────────
   return (

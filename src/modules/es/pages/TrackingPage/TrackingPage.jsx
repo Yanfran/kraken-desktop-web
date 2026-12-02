@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axiosInstance from '@/services/axiosInstance';
+import { consolidateStatusHistory } from '@/utils/statusHistoryUtils';
 import './TrackingPage.scss';
 
 // Barra de progreso deshabilitada: no hay API que mapee el estatus real a estos pasos
@@ -168,7 +169,7 @@ export default function TrackingPage() {
             <div className="ke-tracking__history">
               <h3 className="ke-tracking__history-title">Historial de estatus</h3>
               <ul className="ke-tracking__history-list">
-                {[...data.statusHistory].reverse().map((h, i) => (
+                {[...consolidateStatusHistory(data.statusHistory, { newestFirst: false })].reverse().map((h, i) => (
                   <li key={i} className="ke-tracking__history-item">
                     <div className="ke-tracking__history-dot" />
                     <div className="ke-tracking__history-content">

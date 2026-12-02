@@ -11,6 +11,7 @@ import {
 } from '../services/guiasService';
 import styles from './GuideDetail.module.scss';
 import clsx from 'clsx';
+import { consolidateStatusHistory } from '../utils/statusHistoryUtils';
 
 const Icon = ({ name }) => <span className={styles.iconPlaceholder}>{`[${name}]`}</span>;
 
@@ -353,7 +354,7 @@ export default function GuideDetail() {
         </div>
         {expandedSections.historialEstatus && (
           <div className={styles.expandableContent}>
-            {historialEstatus.map((item, index) => (
+            {consolidateStatusHistory(historialEstatus, { newestFirst: true }).map((item, index) => (
               <div key={`${item.estatus}-${index}`} className={styles.historyItem}>
                 <Icon name="checkmark-circle" />
                 <div className={styles.historyContent}>

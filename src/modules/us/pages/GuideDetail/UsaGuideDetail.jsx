@@ -22,6 +22,7 @@ import {
   IoRefreshOutline,
 } from 'react-icons/io5';
 import { API_URL } from '../../../../utils/config';
+import { consolidateStatusHistory } from '../../../../utils/statusHistoryUtils';
 
 function getNextBusinessDays(n) {
   const days = [];
@@ -302,7 +303,7 @@ export default function UsaGuideDetail() {
 
         {expanded.historialEstatus && (
           <div className={styles.expandableContent}>
-            {(historialEstatus ?? []).map((item, i) => (
+            {consolidateStatusHistory(historialEstatus, { newestFirst: false }).map((item, i) => (
               <div key={i} className={styles.historyItem}>
                 <IoCheckmarkCircleOutline size={24} color="#28a745" />
                 <div className={styles.historyContent}>

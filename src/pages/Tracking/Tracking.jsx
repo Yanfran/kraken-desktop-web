@@ -15,6 +15,7 @@ import iconImage from '../../../src/assets/images/icon-kraken-web-rastrear-_1.pn
 import { useCustomAlert } from '../../hooks/useCustomAlert';
 import CustomAlert from '../../components/common/CustomAlert/CustomAlert';
 import Tooltip from '../../components/common/Tooltip/Tooltip';
+import { consolidateStatusHistory } from '../../utils/statusHistoryUtils';
 
 export default function Tracking() {
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -38,7 +39,7 @@ export default function Tracking() {
         const { data: json } = await axiosInstance.get(`/usa/guia/tracking/${encodeURIComponent(clean)}`);
         if (json.success && json.data) {
           const d = json.data;
-          const historial = d.statusHistory ?? [];
+          const historial = consolidateStatusHistory(d.statusHistory, { newestFirst: false });
           const result = {
             trackingNumber:    d.trackingNumber ?? clean,
             origin:            d.plataforma ?? null,

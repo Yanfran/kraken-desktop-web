@@ -13,6 +13,7 @@ import {
 import toast from 'react-hot-toast';
 import styles from './ESGuideDetail.module.scss';
 import clsx from 'clsx';
+import { consolidateStatusHistory } from '../../../../utils/statusHistoryUtils';
 
 import {
   IoCheckmarkCircleOutline,
@@ -304,7 +305,7 @@ export default function ESGuideDetail() {
 
         {expanded.historialEstatus && (
           <div className={styles.expandableContent}>
-            {(historialEstatus ?? []).map((item, i) => (
+            {consolidateStatusHistory(historialEstatus, { newestFirst: false }).map((item, i) => (
               <div key={i} className={styles.historyItem}>
                 <IoCheckmarkCircleOutline size={24} color="#28a745" />
                 <div className={styles.historyContent}>
