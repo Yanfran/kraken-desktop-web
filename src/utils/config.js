@@ -2,6 +2,10 @@
 // 🎯 Cambia este valor para alternar entre desarrollo y producción
 
 const USE_PRODUCTION = true; // 👈 true para producción, false para desarrollo
+const USE_LOCAL_HTTPS = true; // 👈 en local: true = https://localhost:7032 (Redsys / HTTPS), false = http://localhost:7031
+const LOCAL_API_URL = USE_LOCAL_HTTPS
+  ? 'https://localhost:7032/api'
+  : 'http://localhost:7031/api';
 
 // ═══════════════════════════════════════
 // 📡 URLs DEL BACKEND API
@@ -13,7 +17,7 @@ const getApiUrl = () => {
   }
   
   // Desarrollo - Backend local
-  return 'http://localhost:7031/api';
+  return LOCAL_API_URL;
 };
 
 // ═══════════════════════════════════════
@@ -32,7 +36,7 @@ const getAppUrls = () => {
   return {
     WEB: 'http://localhost:3000',     // Web local (puerto 3000)
     MOBILE: 'http://localhost:8081',  // Mobile local (puerto 8081)
-    API: 'http://localhost:7031/api', // Backend local
+    API: LOCAL_API_URL,               // Backend local
   };
 };
 
