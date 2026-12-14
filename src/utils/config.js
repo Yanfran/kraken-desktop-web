@@ -1,7 +1,7 @@
 // src/utils/config.js - CONFIGURACIÓN CENTRALIZADA WEB
 // 🎯 Cambia este valor para alternar entre desarrollo y producción
 
-const USE_PRODUCTION = true; // 👈 true para producción, false para desarrollo
+const USE_PRODUCTION = false; // 👈 true para producción, false para desarrollo
 const USE_LOCAL_HTTPS = true; // 👈 en local: true = https://localhost:7032 (Redsys / HTTPS), false = http://localhost:7031
 const LOCAL_API_URL = USE_LOCAL_HTTPS
   ? 'https://localhost:7032/api'
@@ -12,8 +12,8 @@ const LOCAL_API_URL = USE_LOCAL_HTTPS
 // ═══════════════════════════════════════
 const getApiUrl = () => {
   if (USE_PRODUCTION) {
-    return 'https://api.krakencourier.com/api'; // ✅ Producción
-    // return 'https://api-backup.krakencourier.com/api'; // ✅ Producción
+    // return 'https://api.krakencourier.com/api'; // ✅ Producción
+    return 'https://api-backup.krakencourier.com/api'; // ✅ Producción
   }
   
   // Desarrollo - Backend local

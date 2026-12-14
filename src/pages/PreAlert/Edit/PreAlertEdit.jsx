@@ -210,7 +210,7 @@ const PreAlertEdit = () => {
       }));
       
       // ✅ Formato para tienda
-      setDefaultAddressText(`Retiro en tienda: ${preAlertaData.nombreLocker || 'Locker'}`);
+      setDefaultAddressText(`Retiro en tienda: ${preAlertaData.nombreLocker || 'Tienda'}`);
       
     } else if (preAlertaData.direccionTipo === 'home') {
       // Check if it's a saved address
@@ -335,7 +335,7 @@ const PreAlertEdit = () => {
       selectedOption: 'default',
     }));
 
-    const texto = `Retiro en tienda: ${defaultAddr.nombreLocker ?? 'Locker'}`;
+    const texto = `Retiro en tienda: ${defaultAddr.nombreLocker ?? 'Tienda'}`;
     setDefaultAddressText(defaultAddr.nombreDireccion || texto);
   } else {      
     setAddressState((prev) => ({

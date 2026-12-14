@@ -543,17 +543,17 @@ const PreAlertForm = ({ initialData, isEditMode = false }) => {
 
       {direccionTipo === 'store' && (
         <div className="pre-alert-form__section">
-          <label className="pre-alert-form__label">Tienda/Locker de Retiro <span className="pre-alert-form__label-required">*</span></label>
+          <label className="pre-alert-form__label">Tienda de Retiro <span className="pre-alert-form__label-required">*</span></label>
           <Controller
             name="idLocker"
             control={control}
-            rules={{ required: 'Debe seleccionar una tienda/locker' }}
+            rules={{ required: 'Debe seleccionar una tienda' }}
             render={({ field }) => (
               <SearchableSelect
                 options={lockersData || []}
                 value={field.value}
                 onChange={field.onChange}
-                placeholder="Seleccione una tienda/locker"
+                placeholder="Seleccione una tienda"
                 disabled={isLoadingLockers}
                 className={errors.idLocker ? 'pre-alert-form__input--error' : ''}
               />

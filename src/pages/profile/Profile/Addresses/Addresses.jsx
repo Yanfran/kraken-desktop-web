@@ -377,7 +377,7 @@ const Addresses = () => {
 
   const formatAddress = (address) => {
     if (address.tipoDireccion === 'store') {
-      return `${t('my_addresses.type_store')}: ${address.nombreLocker || 'Locker'}`;
+      return `${t('my_addresses.type_store')}: ${address.nombreLocker || 'Tienda'}`;
     }
     
     const parts = [];

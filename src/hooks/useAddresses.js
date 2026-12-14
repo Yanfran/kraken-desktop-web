@@ -48,7 +48,7 @@ export const useAddresses = () => {
     }
 
     if (defaultAddress.tipoDireccion === 'store') {
-      return `Retiro en tienda: ${defaultAddress.nombreLocker || 'Locker'}`;
+      return `Retiro en tienda: ${defaultAddress.nombreLocker || 'Tienda'}`;
     }
 
     if (defaultAddress.nombreDireccion) {

@@ -223,7 +223,7 @@ const PreAlertCreate = () => {
         selectedOption: 'default',
       }));
 
-      const texto = `Retiro en tienda: ${defaultAddr.nombreLocker ?? 'Locker'}`;
+      const texto = `Retiro en tienda: ${defaultAddr.nombreLocker ?? 'Tienda'}`;
       setDefaultAddressText(defaultAddr.nombreDireccion || texto);
     } else {
       setAddressState((prev) => ({

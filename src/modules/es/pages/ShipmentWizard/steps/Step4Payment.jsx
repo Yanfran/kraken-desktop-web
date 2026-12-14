@@ -3,6 +3,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { IoCheckbox, IoSquareOutline } from 'react-icons/io5';
 import { createSpainGuia }            from '../../../../../services/es/spainGuiaService';
 import { createSendSeiShipment, createSendSeiPickup } from '../../../../../services/es/sendSeiService';
 import { iniciarPagoRedsys, preRegistrarSesion } from '../../../../../services/es/spainPaymentService';
@@ -89,6 +90,8 @@ const Step4Payment = ({ data, updateData, onBack }) => {
   const [submitPhase, setSubmitPhase] = useState('');
   const [submitError, setSubmitError] = useState(null);
   const [guiaResult,  setGuiaResult]  = useState(null);
+  const [acceptContent, setAcceptContent] = useState(false);
+  const [acceptWeight,  setAcceptWeight]  = useState(false);
 
   const { metodoPago, calculationResult, courierQuote } = data;
 
@@ -275,10 +278,49 @@ const Step4Payment = ({ data, updateData, onBack }) => {
             Tus datos están protegidos con encriptación de grado bancario.
           </p>
 
+          {/* Declaraciones obligatorias */}
+          <div style={{
+            marginTop: '16px', padding: '14px', border: '1.5px solid #E5E7EB',
+            borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '12px',
+          }}>
+            <p style={{ fontSize: '13px', fontWeight: '700', color: '#022364', margin: 0 }}>
+              Declaraciones obligatorias
+            </p>
+
+            <label style={{ display: 'flex', gap: '10px', cursor: 'pointer', alignItems: 'flex-start' }}
+              onClick={() => setAcceptContent(!acceptContent)}>
+              {acceptContent
+                ? <IoCheckbox size={20} color="#22C55E" style={{ flexShrink: 0, marginTop: 2 }} />
+                : <IoSquareOutline size={20} color="#9CA3AF" style={{ flexShrink: 0, marginTop: 2 }} />}
+              <span style={{ fontSize: '12px', color: '#374151', lineHeight: '1.5' }}>
+                Declaro que el paquete no contiene productos prohibidos o restringidos, y que el contenido
+                enviado corresponde a la descripción suministrada. Acepto que el envío podrá ser retenido,
+                rechazado o cancelado si se detecta mercancía no permitida.{' '}
+                <a href="https://krakencourier.com/wiki/mercancias-productos-prohibidos/" target="_blank" rel="noopener noreferrer"
+                  style={{ color: '#1D4ED8', textDecoration: 'underline', fontWeight: 600 }}
+                  onClick={(e) => e.stopPropagation()}>
+                  Ver lista de productos prohibidos
+                </a>
+              </span>
+            </label>
+
+            <label style={{ display: 'flex', gap: '10px', cursor: 'pointer', alignItems: 'flex-start' }}
+              onClick={() => setAcceptWeight(!acceptWeight)}>
+              {acceptWeight
+                ? <IoCheckbox size={20} color="#22C55E" style={{ flexShrink: 0, marginTop: 2 }} />
+                : <IoSquareOutline size={20} color="#9CA3AF" style={{ flexShrink: 0, marginTop: 2 }} />}
+              <span style={{ fontSize: '12px', color: '#374151', lineHeight: '1.5' }}>
+                Confirmo que el peso y las medidas suministradas son correctos. Entiendo que la tarifa ha
+                sido calculada con base en esta información y que, si al verificar el paquete existe una
+                diferencia que aumente el costo, debo pagar el monto restante para que el envío pueda ser procesado.
+              </span>
+            </label>
+          </div>
+
           <button
             className="btn-wizard-next cost-card__proceed-btn"
             onClick={handleConfirm}
-            disabled={submitting}
+            disabled={submitting || !acceptContent || !acceptWeight}
             style={{ marginTop: '15px' }}
           >
             {submitting
