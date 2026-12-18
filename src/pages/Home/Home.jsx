@@ -63,7 +63,8 @@ const Home = ({ onNavigateToShipments }) => {
   // Data states
   const [lastShipment, setLastShipment] = useState(null);
   const [preAlerts, setPreAlerts] = useState([]);
-  const [saldoCredito, setSaldoCredito] = useState(0);
+  const [saldoSinNC, setSaldoSinNC] = useState(0);
+  const [saldoNC, setSaldoNC] = useState(0);
   const [newsItems, setNewsItems] = useState([]);
   
   // Menu states
@@ -403,7 +404,14 @@ const Home = ({ onNavigateToShipments }) => {
       loadPreAlerts();
       loadNews();
       getSaldoNotaCredito().then(res => {
-        if (res.success && res.data?.tieneSaldo) setSaldoCredito(res.data.saldo);
+        if (res.success && res.data?.tieneSaldo) {
+          if (res.data.saldoSinNC !== undefined || res.data.saldoNC !== undefined) {
+            setSaldoSinNC(res.data.saldoSinNC ?? 0);
+            setSaldoNC(res.data.saldoNC ?? 0);
+          } else {
+            setSaldoNC(res.data.saldo ?? 0);
+          }
+        }
       });
     }
   }, [user, loadLastShipment, loadPreAlerts, loadNews]);
@@ -580,15 +588,27 @@ const Home = ({ onNavigateToShipments }) => {
         </div>
       </div>
 
-      {/* Saldo a favor (Nota de Crédito VES) */}
-      {saldoCredito > 0 && (
+      {/* Saldo a favor Sin NC y Nota de Crédito (separados por prioridad) */}
+      {(saldoSinNC > 0 || saldoNC > 0) && (
         <div className="credit-balance-banner">
           <IoCardOutline size={20} className="credit-balance-banner__icon" />
           <div className="credit-balance-banner__text">
-            <span className="credit-balance-banner__label">Saldo disponible</span>
-            <span className="credit-balance-banner__amount">
-              Bs. {saldoCredito.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
+            {saldoSinNC > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center' }}>
+                <span className="credit-balance-banner__label">Saldo a favor (Sin NC)</span>
+                <span className="credit-balance-banner__amount">
+                  Bs. {saldoSinNC.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
+            {saldoNC > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center' }}>
+                <span className="credit-balance-banner__label">Nota de Crédito</span>
+                <span className="credit-balance-banner__amount">
+                  Bs. {saldoNC.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}

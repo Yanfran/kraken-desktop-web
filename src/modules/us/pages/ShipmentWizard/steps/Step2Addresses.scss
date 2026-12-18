@@ -523,9 +523,9 @@ $transition: 0.2s ease;
 
 .phone-ve-operator {
   flex: 0 0 110px;
-  padding: 0.6rem 0.5rem;
+  padding: 0.6rem 0.75rem;
   border: 1.5px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 25px;
   font-size: 0.9rem;
   color: #1a1a1a;
   background: #fff;
@@ -538,9 +538,9 @@ $transition: 0.2s ease;
 
 .phone-ve-number {
   flex: 1;
-  padding: 0.6rem 0.75rem;
+  padding: 0.6rem 1rem;
   border: 1.5px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 25px;
   font-size: 0.9rem;
   color: #1a1a1a;
   background: #fff;
@@ -570,9 +570,9 @@ $transition: 0.2s ease;
 .doc-type {
   width: 100%;
   min-width: 0;
-  padding: 0.6rem 0.4rem;
+  padding: 0.6rem 0.75rem;
   border: 1.5px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 25px;
   font-size: 0.85rem;
   color: #1a1a1a;
   background: #fff;
@@ -591,19 +591,20 @@ $transition: 0.2s ease;
   display: flex;
   align-items: center;
   border: 1.5px solid #e5e7eb;
-  border-radius: 8px;
+  border-radius: 25px;
   background: #fff;
   overflow: hidden;
   min-width: 0;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 
-  &:focus-within { border-color: #FF4500; }
+  &:hover { border-color: #FF4500; }
+  &:focus-within { border-color: #FF4500; box-shadow: 0 0 0 3px rgba(255,69,0,0.12); }
   &--error { border-color: #dc2626 !important; }
 }
 
 .doc-prefix {
   flex-shrink: 0;
-  padding: 0.6rem 0 0.6rem 0.65rem;
+  padding: 0.6rem 0 0.6rem 0.85rem;
   font-size: 0.9rem;
   font-weight: 600;
   color: #374151;
@@ -613,13 +614,22 @@ $transition: 0.2s ease;
 .doc-num-input {
   flex: 1;
   min-width: 0;
-  padding: 0.6rem 0.65rem;
-  border: none;
-  outline: none;
+  padding: 0.6rem 0.85rem 0.6rem 0.5rem;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
   font-size: 0.9rem;
   color: #1a1a1a;
   background: transparent;
 
+  &:hover,
+  &:focus,
+  &:active {
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
   &:disabled { background: #f9fafb; cursor: not-allowed; color: #9ca3af; }
   &::placeholder { color: #9ca3af; }
 }

@@ -209,13 +209,14 @@ export const processMegasoftDIConfirmar = async ({
   customerId,
   telefonoCliente,
   montoNotaCredito,
+  montoSaldoSinNC,
 }) => {
   try {
     console.log('🐙 [Megasoft DI Fase 2] Confirmando OTP');
 
     const response = await axiosPaymentInstance.post(
       '/Payment/megasoft/debito-inmediato/confirmar',
-      { control, pagoId, codigoOtp, customerId, telefonoCliente, montoNotaCredito }
+      { control, pagoId, codigoOtp, customerId, telefonoCliente, montoNotaCredito, montoSaldoSinNC }
     );
 
     console.log('✅ [Megasoft DI Fase 2] Respuesta:', response.data);
@@ -446,13 +447,18 @@ export const megasoftTCCobrar = async (data) => {
 // ============================================================
 // 💳 NOTA DE CRÉDITO — PAGAR COMPLETAMENTE CON SALDO A FAVOR
 // ============================================================
-export const pagarConNotaCredito = async (idGuia) => {
+export const pagarConNotaCredito = async (idGuiaOrPayload) => {
   try {
-    const response = await axiosPaymentInstance.post('/Payment/nota-credito/pagar', { idGuia });
+    const payload = typeof idGuiaOrPayload === 'object' && idGuiaOrPayload !== null
+      ? idGuiaOrPayload
+      : { idGuia: idGuiaOrPayload };
+    const response = await axiosPaymentInstance.post('/Payment/nota-credito/pagar', payload);
     return {
       success: response.data?.success ?? false,
       pagadoCompleto: response.data?.pagadoCompleto ?? false,
       montoAplicado: response.data?.montoAplicado ?? 0,
+      montoAplicadoSinNC: response.data?.montoAplicadoSinNC ?? 0,
+      montoAplicadoNC: response.data?.montoAplicadoNC ?? 0,
       restante: response.data?.restante ?? 0,
       idPago: response.data?.idPago,
       message: response.data?.message || '',

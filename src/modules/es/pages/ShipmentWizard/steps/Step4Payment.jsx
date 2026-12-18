@@ -1,12 +1,13 @@
 // src/modules/es/pages/ShipmentWizard/steps/Step4Payment.jsx
 // Paso 5 del wizard España — Método de pago + creación de guía post-pago
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IoCheckbox, IoSquareOutline } from 'react-icons/io5';
 import { createSpainGuia }            from '../../../../../services/es/spainGuiaService';
 import { createSendSeiShipment, createSendSeiPickup } from '../../../../../services/es/sendSeiService';
-import { iniciarPagoRedsys, preRegistrarSesion } from '../../../../../services/es/spainPaymentService';
+import { iniciarPagoRedsys, preRegistrarSesion, pagarConSaldoSinNC } from '../../../../../services/es/spainPaymentService';
+import { getSaldoNotaCredito } from '../../../../../services/notaCreditoService';
 import './Step4Payment.scss';
 
 // ── Métodos de pago disponibles ───────────────────────────────────────────────
@@ -92,6 +93,15 @@ const Step4Payment = ({ data, updateData, onBack }) => {
   const [guiaResult,  setGuiaResult]  = useState(null);
   const [acceptContent, setAcceptContent] = useState(false);
   const [acceptWeight,  setAcceptWeight]  = useState(false);
+  const [saldoSinNC,    setSaldoSinNC]    = useState(0);
+
+  useEffect(() => {
+    getSaldoNotaCredito('EUR', 24).then((res) => {
+      if (res.success && res.data) {
+        setSaldoSinNC(Number(res.data.saldoSinNC || 0));
+      }
+    });
+  }, []);
 
   const { metodoPago, calculationResult, courierQuote } = data;
 
@@ -102,6 +112,11 @@ const Step4Payment = ({ data, updateData, onBack }) => {
   const shipping = Number(calculationResult?.data?.total || 0);
   const courier  = courierQuote ? Number(courierQuote.cost || courierQuote.total || 0) : 0;
   const total    = Number((shipping + courier).toFixed(2));
+
+  // Prioridad automática en España Prepaid: Saldo a favor - Sin NC (EUR) primero; resto por Redsys
+  const aplicarSinNC   = Number(Math.min(Math.max(0, saldoSinNC), total).toFixed(2));
+  const restanteRedsys = Number(Math.max(0, total - aplicarSinNC).toFixed(2));
+  const cubreTotalSinNC = aplicarSinNC > 0 && restanteRedsys <= 0.01;
 
   // ── Flujo principal ───────────────────────────────────────────────────────
   const handleConfirm = async () => {
@@ -124,19 +139,7 @@ const Step4Payment = ({ data, updateData, onBack }) => {
         return;
       }
 
-      // LÓGICA DE REDSYS (Pago Online)
-      setSubmitPhase('Iniciando pago seguro...');
-      
-      // ✅ Enviamos 'total' limpio como Number
-      const pagoRes = await iniciarPagoRedsys(total, `KE${Date.now()}`);
-      if (!pagoRes.success) throw new Error(pagoRes.message);
-
-      const { urlTPV, ds_SignatureVersion, ds_MerchantParameters,
-              ds_Signature, numeroPedido } = pagoRes.data;
-
-      // Mismo wizardData que se usa para crear el envío al volver de Redsys — se manda
-      // también al backend ANTES de ir a Redsys, por si el cliente paga pero nunca
-      // vuelve a darle "Continuar" en la pantalla de Redsys (no depende del navegador).
+      // Snapshot del pedido (usado tanto para pago 100% Saldo Sin NC como para Redsys)
       const wizardData = {
         courierId:             data.courierId,
         courierServiceId:      data.courierServiceId,
@@ -152,8 +155,35 @@ const Step4Payment = ({ data, updateData, onBack }) => {
         dropoffPoint:          data.dropoffPoint,
       };
 
-      // ✅ Enviamos 'total' limpio como Number
-      await preRegistrarSesion(numeroPedido, total, wizardData);
+      // 1. PAGO 100% CON SALDO A FAVOR - SIN NC (sin pasar por Redsys)
+      if (cubreTotalSinNC) {
+        setSubmitPhase('Aplicando Saldo a favor (Sin NC)...');
+        const saldoRes = await pagarConSaldoSinNC(total, `KE${Date.now()}`, wizardData);
+        if (!saldoRes.success) throw new Error(saldoRes.message);
+
+        const numeroPedido = saldoRes.data?.numeroPedido;
+        sessionStorage.setItem('ke_pago_pendiente', JSON.stringify({
+          numeroPedido,
+          total,
+          wizardData,
+        }));
+        navigate(`/es/pago/resultado?estado=ok&pedido=${encodeURIComponent(numeroPedido)}`);
+        return;
+      }
+
+      // 2. LÓGICA DE REDSYS (Pago total o restante tras aplicar Saldo Sin NC)
+      setSubmitPhase('Iniciando pago seguro...');
+      
+      // ✅ Enviamos el restante real a Redsys + montoSaldoSinNC aplicado
+      const pagoRes = await iniciarPagoRedsys(restanteRedsys, `KE${Date.now()}`, aplicarSinNC);
+      if (!pagoRes.success) throw new Error(pagoRes.message);
+
+      const { urlTPV, ds_SignatureVersion, ds_MerchantParameters,
+              ds_Signature, numeroPedido } = pagoRes.data;
+
+      // ✅ Pre-registrar sesión con el restante de Redsys y montoSaldoSinNC aplicado
+      const preRes = await preRegistrarSesion(numeroPedido, restanteRedsys, wizardData, aplicarSinNC);
+      if (!preRes.success) throw new Error(preRes.message);
 
       sessionStorage.setItem('ke_pago_pendiente', JSON.stringify({
         numeroPedido,
@@ -200,10 +230,39 @@ const Step4Payment = ({ data, updateData, onBack }) => {
         <div className="wizard-card">
           <h2 className="wizard-card__title">💳 Método de Pago</h2>
           <p className="wizard-card__subtitle">
-            Selecciona tu forma de pago para completar el envío.
+            {cubreTotalSinNC
+              ? 'Tu Saldo a favor (Sin NC) cubre el 100% del envío.'
+              : 'Selecciona tu forma de pago para completar el envío.'}
           </p>
 
-          <div className="payment-methods">
+          {saldoSinNC > 0 && (
+            <div style={{
+              background: '#EFF6FF',
+              border: '1px solid #BFDBFE',
+              borderRadius: '10px',
+              padding: '12px 14px',
+              marginBottom: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: '#1D4ED8', fontWeight: 600, fontSize: '0.9rem' }}>
+                  Saldo a favor (Sin NC)
+                </span>
+                <strong style={{ color: '#1E3A8A' }}>{eur(saldoSinNC)} EUR</strong>
+              </div>
+              <span style={{ color: '#3B82F6', fontSize: '0.82rem' }}>
+                {cubreTotalSinNC
+                  ? `Se aplicarán ${eur(aplicarSinNC)} para cubrir el total del envío.`
+                  : `Se descontarán ${eur(aplicarSinNC)} automáticamente. Por pagar con tarjeta: ${eur(restanteRedsys)}`}
+              </span>
+            </div>
+          )}
+
+          {!cubreTotalSinNC && (
+            <>
+              <div className="payment-methods">
             {PAYMENT_METHODS.map((m) => (
               <button
                 key={m.id}
@@ -225,10 +284,12 @@ const Step4Payment = ({ data, updateData, onBack }) => {
             ))}
           </div>
 
-          <div className="payment-form-area">
-            {metodoPago === 'card'  && <RedsysInfo />}
-            {metodoPago === 'bizum' && <BizumInfo />}
-          </div>
+              <div className="payment-form-area">
+                {metodoPago === 'card'  && <RedsysInfo />}
+                {metodoPago === 'bizum' && <BizumInfo />}
+              </div>
+            </>
+          )}
         </div>
 
         {submitError && (
@@ -262,11 +323,18 @@ const Step4Payment = ({ data, updateData, onBack }) => {
             </div>
           )}
 
+          {aplicarSinNC > 0 && (
+            <div className="order-row" style={{ color: '#1D4ED8' }}>
+              <span>Saldo a favor (Sin NC)</span>
+              <span style={{ fontWeight: '600' }}>-{eur(aplicarSinNC)}</span>
+            </div>
+          )}
+
           <div className="order-divider" />
 
           <div className="order-total" style={{ background: 'linear-gradient(135deg, #022364 0%, #1a3a8a 100%)', padding: '15px', borderRadius: '8px', color: '#fff' }}>
             <span style={{ color: '#fff' }}>Total a Pagar:</span>
-            <span className="order-total__value" style={{ color: '#fff' }}>{eur(total)}</span>
+            <span className="order-total__value" style={{ color: '#fff' }}>{eur(cubreTotalSinNC ? 0 : restanteRedsys)}</span>
           </div>
 
           <div className="security-badges" style={{ marginTop: '20px' }}>
@@ -325,9 +393,11 @@ const Step4Payment = ({ data, updateData, onBack }) => {
           >
             {submitting
               ? `⏳ ${submitPhase || 'Procesando...'}`
-              : metodoPago === 'bizum' 
-                  ? 'Confirmar Solicitud' 
-                  : `Pagar Ahora ${eur(total)}`}
+              : cubreTotalSinNC
+                  ? `Pagar con Saldo (${eur(aplicarSinNC)})`
+                  : metodoPago === 'bizum' 
+                      ? 'Confirmar Solicitud' 
+                      : `Pagar Ahora ${eur(restanteRedsys)}`}
           </button>
         </div>
       </div>

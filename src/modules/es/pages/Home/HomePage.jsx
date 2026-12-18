@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../../contexts/AuthContext';
 import axiosInstance from '../../../../services/axiosInstance';
+import { getSaldoNotaCredito } from '../../../../services/notaCreditoService';
 import './HomePage.scss';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -20,6 +21,8 @@ const HomePage = () => {
 
   const [shipments, setShipments]   = useState([]);
   const [loading,   setLoading]     = useState(true);
+  const [saldoSinNC, setSaldoSinNC] = useState(0);
+  const [saldoNC,    setSaldoNC]    = useState(0);
 
   // Direcciones guardadas — puedes conectarlas también si quieres
   const savedAddresses = [
@@ -34,6 +37,13 @@ const HomePage = () => {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+
+    getSaldoNotaCredito('EUR', 24).then(res => {
+      if (res.success && res.data) {
+        setSaldoSinNC(res.data.saldoSinNC ?? 0);
+        setSaldoNC(res.data.saldoNC ?? 0);
+      }
+    });
   }, []);
 
   // ── Stats calculadas desde los datos reales ──────────────────────────────
@@ -66,6 +76,41 @@ const HomePage = () => {
           <span className="us-home__pickup-icon">📦</span>
           <span className="us-home__pickup-text">Nueva Recogida</span>
         </button>
+
+        {/* Saldos separados EUR (Sin NC / Nota de Crédito) */}
+        {(saldoSinNC > 0 || saldoNC > 0) && (
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            background: '#EFF6FF',
+            border: '1px solid #BFDBFE',
+            borderRadius: '12px',
+            padding: '14px 18px',
+            marginBottom: '20px',
+          }}>
+            {saldoSinNC > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: '#1D4ED8', fontWeight: 600, fontSize: '0.95rem' }}>
+                  Saldo a favor (Sin NC)
+                </span>
+                <strong style={{ color: '#1E3A8A', fontSize: '1.05rem' }}>
+                  €{saldoSinNC.toFixed(2)} EUR
+                </strong>
+              </div>
+            )}
+            {saldoNC > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: '#1D4ED8', fontWeight: 600, fontSize: '0.95rem' }}>
+                  Nota de Crédito
+                </span>
+                <strong style={{ color: '#1E3A8A', fontSize: '1.05rem' }}>
+                  €{saldoNC.toFixed(2)} EUR
+                </strong>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Grid Principal */}
         <div className="us-home__grid">

@@ -87,46 +87,70 @@ $radius-sm: 8px;
     display: flex;
     align-items: stretch;
     border: 1.5px solid $border;
-    border-radius: $radius-sm;
+    border-radius: 25px;
     overflow: hidden;
-    transition: border-color 0.2s;
+    background: #fff;
+    transition: border-color 0.2s, box-shadow 0.2s;
     height: 40px;
+
+    &:hover {
+      border-color: $primary;
+    }
 
     &:focus-within {
       border-color: $primary;
       box-shadow: 0 0 0 3px rgba(255,69,0,0.12);
     }
 
-    // ⚠️ Override the global height/width on the input inside peso-wrap
-    input {
+    // Override global/wizard input border & radius inside composite wrapper
+    input,
+    input[type="number"],
+    input[type="text"] {
       flex: 1 1 0%;
-      min-width: 0;          // evita que el input se encoja a 0
+      min-width: 0;
       width: auto !important;
       height: 100% !important;
       border: none !important;
+      border-radius: 0 !important;
       box-shadow: none !important;
-      padding: 0 0.75rem;
+      outline: none !important;
+      padding: 0 0.75rem 0 1rem;
       font-size: 0.95rem;
-      background: #fff;
+      background: transparent;
       color: #1a1a1a;
-      &:focus { outline: none; box-shadow: none !important; }
+      &:hover,
+      &:focus,
+      &:active {
+        border: none !important;
+        box-shadow: none !important;
+        outline: none !important;
+      }
     }
   }
 
   &__unit-select {
-    flex: 0 0 64px;          // ancho fijo pequeño para kg/lb
-    width: 64px !important;
+    flex: 0 0 68px;
+    width: 68px !important;
     height: 100% !important;
     border: none !important;
     border-left: 1.5px solid $border !important;
-    padding: 0 0.4rem 0 0.5rem;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 0.65rem 0 0.55rem;
     font-size: 0.88rem;
     font-weight: 600;
     color: $text-muted;
     background: #f9fafb;
     cursor: pointer;
     appearance: auto;
-    &:focus { outline: none; }
+    &:hover,
+    &:focus,
+    &:active {
+      outline: none !important;
+      border: none !important;
+      border-left: 1.5px solid $border !important;
+      box-shadow: none !important;
+    }
   }
 
   // Toggle segmentado Caja / Documento
@@ -219,10 +243,15 @@ $radius-sm: 8px;
     display: flex;
     align-items: stretch;
     border: 1.5px solid $border;
-    border-radius: $radius-sm;
+    border-radius: 25px;
     overflow: hidden;
-    transition: border-color 0.2s;
+    background: #fff;
+    transition: border-color 0.2s, box-shadow 0.2s;
     height: 40px;
+
+    &:hover {
+      border-color: $primary;
+    }
 
     &:focus-within {
       border-color: $primary;
@@ -233,7 +262,7 @@ $radius-sm: 8px;
   &__fob-prefix {
     display: flex;
     align-items: center;
-    padding: 0 0.75rem;
+    padding: 0 0.75rem 0 0.95rem;
     background: #f9fafb;
     color: $text-muted;
     font-size: 0.95rem;
@@ -241,18 +270,28 @@ $radius-sm: 8px;
     flex-shrink: 0;
   }
 
-  &__fob-wrap input {
+  &__fob-wrap input,
+  &__fob-wrap input[type="number"],
+  &__fob-wrap input[type="text"] {
     border: none !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
-    padding: 0 0.85rem;
+    outline: none !important;
+    padding: 0 0.95rem 0 0.75rem;
     font-size: 0.95rem;
     flex: 1;
     min-width: 0;
     width: auto !important;
     height: 100% !important;
-    background: #fff;
+    background: transparent;
     color: #1a1a1a;
-    &:focus { outline: none; box-shadow: none !important; }
+    &:hover,
+    &:focus,
+    &:active {
+      border: none !important;
+      box-shadow: none !important;
+      outline: none !important;
+    }
   }
 
   // Tooltip FOB
@@ -344,16 +383,19 @@ $radius-sm: 8px;
 
   &__trigger {
     width: 100%; display: flex; justify-content: space-between; align-items: center;
-    padding: 0.65rem 1rem; border: 1.5px solid #e5e7eb; border-radius: 8px;
+    min-height: 40px; padding: 0.6rem 1rem; border: 1.5px solid #e5e7eb; border-radius: 25px;
     background: #fff; cursor: pointer; font-size: 0.9rem; color: #374151;
-    &--open { border-color: #F05A22; }
+    transition: border-color 0.2s, box-shadow 0.2s;
+    &:hover { border-color: #FF4500; }
+    &--open { border-color: #F05A22; box-shadow: 0 0 0 3px rgba(255,69,0,0.12); }
   }
 
   &__dropdown {
     position: absolute; z-index: 50; width: 100%;
-    background: #fff; border: 1.5px solid #e5e7eb; border-radius: 8px;
+    background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-top: 4px;
     display: flex; flex-direction: column;
+    overflow: hidden;
 
     // Cuando no hay espacio abajo, se abre hacia arriba
     &--up {
@@ -376,8 +418,8 @@ $radius-sm: 8px;
 
   &__search {
     width: 100%; box-sizing: border-box;
-    border: 1.5px solid #e5e7eb; border-radius: 6px;
-    padding: 0.45rem 0.75rem; font-size: 0.85rem; color: #374151;
+    border: 1.5px solid #e5e7eb; border-radius: 25px;
+    padding: 0.45rem 0.85rem; font-size: 0.85rem; color: #374151;
     outline: none;
     &:focus { border-color: #F05A22; }
     &::placeholder { color: #9ca3af; }

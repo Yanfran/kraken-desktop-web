@@ -89,6 +89,36 @@ textarea:focus {
   border-radius: 25px !important;
 }
 
+// ✅ Reset para inputs/selects embebidos dentro de wrappers compuestos (Peso, FOB, Doc)
+.wizard-field .pkg-form__peso-wrap input,
+.wizard-field .pkg-form__peso-wrap select,
+.wizard-field .pkg-form__fob-wrap input,
+.doc-num-wrapper .doc-num-input {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+
+  &:hover,
+  &:focus,
+  &:active {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+}
+
+.wizard-field .pkg-form__peso-wrap .pkg-form__unit-select {
+  border-left: 1.5px solid #e5e7eb !important;
+
+  &:hover,
+  &:focus,
+  &:active {
+    border-left: 1.5px solid #e5e7eb !important;
+  }
+}
+
 
 
 // ==========================================

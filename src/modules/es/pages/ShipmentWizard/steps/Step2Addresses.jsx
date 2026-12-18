@@ -27,6 +27,8 @@ import {
   addDestinationAddress,
   deleteDestinationAddress,
   setDestinationDefault,
+  searchRecipients,
+  fetchRecipientAddresses,
   fetchDeliveryData,
   fetchVenezuelaStates,
   fetchMunicipios,
@@ -192,13 +194,14 @@ const AddressCard = ({ address, selected, onSelect, onView, onDelete, onSetDefau
 // ════════════════════════════════════════════════════════════════════════════
 const AddressColumn = ({
   title, flag, country, addresses, selectedId,
-  onSelect, onView, onAdd, onDelete, onSetDefault, loading, userInfo,
+  onSelect, onView, onAdd, onDelete, onSetDefault, loading, userInfo, headerExtra,
 }) => (
   <div className="addr-col">
     <h3 className="addr-col__title">
       <span className="addr-col__flag">{flag}</span>
       {title} <span className="addr-col__country">({country})</span>
     </h3>
+    {headerExtra}
 
     {loading ? (
       <div className="addr-col__loading">
@@ -371,7 +374,7 @@ const OriginModal = ({ onSave, onClose, saving }) => {
 // ██  MODAL — DESTINO (Venezuela) 🇻🇪
 //     Lógica idéntica a /profile/addresses de la app
 // ════════════════════════════════════════════════════════════════════════════
-const DestinationModal = ({ onSave, onClose, saving, clientId }) => {
+const DestinationModal = ({ onSave, onClose, saving, clientId, preselectedRecipient = null }) => {
   // ── Tipo de entrega ────────────────────────────────────────────────────────
   const [tipo, setTipo] = useState('home'); // 'store' | 'home'
 
@@ -406,53 +409,62 @@ const DestinationModal = ({ onSave, onClose, saving, clientId }) => {
   });
   const setContacto = (k, v) => setContactoForm((p) => ({ ...p, [k]: v }));
 
-  // ── Destinatarios a los que este cliente ya le ha enviado antes ────────────
-  // Salen de fetchDestinationAddresses (cada destinatario puede tener varias
-  // direcciones guardadas; aquí solo se usa para rellenar sus datos de contacto,
-  // una fila por persona).
+  // ── Destinatarios frecuentes y buscador (estilo krakenAdmin) ───────────────
   const [destinatariosPrevios, setDestinatariosPrevios] = useState([]);
   const [loadingContactos,     setLoadingContactos]     = useState(false);
   const [contactoFiltro,       setContactoFiltro]       = useState('');
   const [contactoSelId,        setContactoSelId]        = useState(null);
 
-  useEffect(() => {
-    if (!clientId) return;
-    setLoadingContactos(true);
-    fetchDestinationAddresses(clientId)
-      .then((res) => {
-        const porPersona = new Map();
-        for (const d of res.data ?? []) {
-          if (!porPersona.has(d.destinatarioId)) porPersona.set(d.destinatarioId, d);
-        }
-        setDestinatariosPrevios(Array.from(porPersona.values()));
-      })
-      .finally(() => setLoadingContactos(false));
-  }, [clientId]);
-
-  const contactosFiltrados = useMemo(() => {
-    const t = contactoFiltro.trim().toLowerCase();
-    if (!t) return destinatariosPrevios;
-    return destinatariosPrevios.filter((c) =>
-      `${c.destinatarioNombre ?? ''} ${c.destinatarioApellidos ?? ''} ${c.destinatarioTelefono ?? ''} ${c.destinatarioDocumento ?? ''}`
-        .toLowerCase()
-        .includes(t)
-    );
-  }, [destinatariosPrevios, contactoFiltro]);
-
   const usarContactoGuardado = (c) => {
-    const { telOperator, telDigits } = parseStoredTelefono(c.destinatarioTelefono);
-    const { docType, docNum } = parseStoredDocumento(c.destinatarioDocumento);
+    const { telOperator, telDigits } = parseStoredTelefono(c.telefono);
+    const { docType, docNum } = parseStoredDocumento(c.documento);
     setContactoForm({
-      nombres: c.destinatarioNombre ?? '',
-      apellidos: c.destinatarioApellidos ?? '',
-      email: '',
+      nombres: c.nombres ?? '',
+      apellidos: c.apellidos ?? '',
+      email: c.email ?? '',
       telOperator,
       telDigits,
       docType,
       docNum,
     });
-    setContactoSelId(c.destinatarioId);
+    setContactoSelId(c.id);
   };
+
+  useEffect(() => {
+    if (preselectedRecipient) {
+      usarContactoGuardado(preselectedRecipient);
+    }
+  }, [preselectedRecipient]);
+
+  useEffect(() => {
+    if (!clientId) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      setLoadingContactos(true);
+      searchRecipients(clientId, contactoFiltro)
+        .then((res) => {
+          if (active && res.success) setDestinatariosPrevios(res.data ?? []);
+        })
+        .finally(() => {
+          if (active) setLoadingContactos(false);
+        });
+    }, contactoFiltro.trim() ? 250 : 0);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [clientId, contactoFiltro]);
+
+  const contactosFiltrados = useMemo(() => {
+    const t = contactoFiltro.trim().toLowerCase();
+    if (!t) return destinatariosPrevios;
+    return destinatariosPrevios.filter((c) =>
+      `${c.nombres ?? ''} ${c.apellidos ?? ''} ${c.email ?? ''} ${c.telefono ?? ''} ${c.documento ?? ''} ${c.codCliente ?? ''}`
+        .toLowerCase()
+        .includes(t)
+    );
+  }, [destinatariosPrevios, contactoFiltro]);
 
   const setStore = (k, v) => setStoreForm((p) => ({ ...p, [k]: v }));
   const setHome  = (k, v) => setHomeForm((p) => ({ ...p, [k]: v }));
@@ -782,25 +794,25 @@ const DestinationModal = ({ onSave, onClose, saving, clientId }) => {
             Con estos datos se registra al destinatario en Kraken para que pueda hacer seguimiento de su envío.
           </p>
 
-          {destinatariosPrevios.length > 0 && (
+          {(destinatariosPrevios.length > 0 || contactoFiltro.trim().length > 0) && (
             <div className="addr-modal__contactos-guardados">
               <div className="wizard-field">
                 <label>¿Enviar a un destinatario anterior?</label>
                 <input
                   type="text"
-                  placeholder="Buscar por nombre, teléfono o cédula..."
+                  placeholder="Buscar por nombre, teléfono, cédula o email..."
                   value={contactoFiltro}
                   onChange={(e) => setContactoFiltro(e.target.value)}
                 />
               </div>
               <div className="addr-modal__contactos-list">
                 {contactosFiltrados.map((c) => {
-                  const nombreCompleto = `${c.destinatarioNombre ?? ''} ${c.destinatarioApellidos ?? ''}`.trim() || 'Sin nombre';
-                  const selected = contactoSelId === c.destinatarioId;
+                  const nombreCompleto = `${c.nombres ?? ''} ${c.apellidos ?? ''}`.trim() || 'Sin nombre';
+                  const selected = contactoSelId === c.id;
                   return (
                     <button
                       type="button"
-                      key={c.destinatarioId}
+                      key={c.id}
                       className={`addr-modal__contacto-row ${selected ? 'addr-modal__contacto-row--selected' : ''}`}
                       onClick={() => usarContactoGuardado(c)}
                     >
@@ -808,8 +820,9 @@ const DestinationModal = ({ onSave, onClose, saving, clientId }) => {
                       <span className="addr-modal__contacto-info">
                         <span className="addr-modal__contacto-nombre">{nombreCompleto}</span>
                         <span className="addr-modal__contacto-detalle">
-                          {c.destinatarioTelefono || 'Sin teléfono'}
-                          {c.destinatarioDocumento ? ` · ${c.destinatarioDocumento}` : ''}
+                          {c.telefono || 'Sin teléfono'}
+                          {c.email ? ` · ${c.email}` : ''}
+                          {c.documento ? ` · ${c.documento}` : ''}
                         </span>
                       </span>
                       {selected && <IoCheckmarkOutline className="addr-modal__contacto-check" />}
@@ -946,6 +959,12 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
   // ✅ FIX: Subir allTiendas al nivel del componente padre (antes solo estaba en DestinationModal)
   // Esto permite enriquecer el destList con idEstado antes de llamar onNext
   const [allTiendas, setAllTiendas] = useState([]);
+  const [preselectedRecipient, setPreselectedRecipient] = useState(null);
+  const [recipientSearch, setRecipientSearch] = useState('');
+  const [recipients, setRecipients] = useState([]);
+  const [selectedRecipientId, setSelectedRecipientId] = useState('');
+  const [recipientAddresses, setRecipientAddresses] = useState(null);
+  const [loadingRecipientAddrs, setLoadingRecipientAddrs] = useState(false);
 
   // ── Carga inicial ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -977,7 +996,56 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
       }
       setLoading((p) => ({ ...p, dest: false }));
     });
+
+    searchRecipients(clientId, '').then((res) => {
+      if (res.success) setRecipients(res.data);
+    });
   }, [clientId]);
+
+  useEffect(() => {
+    if (!clientId) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      searchRecipients(clientId, recipientSearch).then((res) => {
+        if (active && res.success) setRecipients(res.data);
+      });
+    }, recipientSearch.trim() ? 300 : 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [clientId, recipientSearch]);
+
+  const selectedRecipient = useMemo(
+    () => recipients.find((r) => String(r.id) === String(selectedRecipientId)) ?? null,
+    [recipients, selectedRecipientId]
+  );
+
+  const handleSelectRecipientId = useCallback(
+    async (recId) => {
+      setSelectedRecipientId(recId);
+      if (!recId) {
+        setRecipientAddresses(null);
+        return;
+      }
+      setLoadingRecipientAddrs(true);
+      const res = await fetchRecipientAddresses(Number(recId));
+      setLoadingRecipientAddrs(false);
+      if (res.success) {
+        setRecipientAddresses(res.data);
+        if (res.data.length > 0) {
+          const pred = res.data.find((a) => a.esPredeterminada) ?? res.data[0];
+          updateData({ destinationAddressId: pred.id });
+        }
+      }
+    },
+    [updateData]
+  );
+
+  const visibleDestList = useMemo(
+    () => (selectedRecipientId && recipientAddresses !== null ? recipientAddresses : destList),
+    [selectedRecipientId, recipientAddresses, destList]
+  );
 
   // ── Eliminar ───────────────────────────────────────────────────────────────
   const handleDelete = useCallback((type, id) => {
@@ -993,16 +1061,17 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
       } else {
         // La dirección le pertenece al destinatario (su propio Cliente), no al remitente —
         // hay que borrar/editar usando SU id, no el del remitente logueado.
-        const destinatarioId = destList.find((a) => a.id === id)?.destinatarioId;
+        const destinatarioId = visibleDestList.find((a) => a.id === id)?.destinatarioId;
         const res = await deleteDestinationAddress(destinatarioId, id);
         if (res.success) {
           setDestList((p) => p.filter((a) => a.id !== id));
+          setRecipientAddresses((p) => (p ? p.filter((a) => a.id !== id) : null));
           if (data.destinationAddressId === id) updateData({ destinationAddressId: null });
           toast.success('Dirección de destino eliminada');
         } else { toast.error(res.message); }
       }
     }, () => {});
-  }, [clientId, data, destList, updateData]);
+  }, [clientId, data, visibleDestList, updateData]);
 
   // ── Predeterminada ─────────────────────────────────────────────────────────
   const handleSetDefault = useCallback(async (type, id) => {
@@ -1015,16 +1084,17 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
     } else {
       // "Predeterminada" es por destinatario, no global: al marcar una dirección de Joel,
       // solo se desmarcan las OTRAS direcciones de Joel, no las de otros destinatarios.
-      const destinatarioId = destList.find((a) => a.id === id)?.destinatarioId;
+      const destinatarioId = visibleDestList.find((a) => a.id === id)?.destinatarioId;
       const res = await setDestinationDefault(destinatarioId, id);
       if (res.success) {
         setDestList((p) => p.map((a) =>
           a.destinatarioId === destinatarioId ? { ...a, esPredeterminada: a.id === id } : a
         ));
+        setRecipientAddresses((p) => (p ? p.map((a) => ({ ...a, esPredeterminada: a.id === id })) : null));
         toast.success('Predeterminada de destino actualizada');
       } else { toast.error(res.message); }
     }
-  }, [clientId, destList]);
+  }, [clientId, visibleDestList]);
 
   // ── Guardar dirección ORIGEN ───────────────────────────────────────────────
   const handleSaveOrigin = async (formData) => {
@@ -1061,16 +1131,28 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
     const card = {
       id:               res.data.id,
       alias:            res.data.alias,
-      line1:            formData.direccion ?? '',
+      line1:            res.data.line1 ?? formData.direccion ?? '',
+      city:             res.data.city ?? null,
       tipoDireccion:    formData.tipoDireccion,
       esPredeterminada: res.data.esPredeterminada ?? formData.setAsDefault,
       idEstado:         res.data.idEstado   ?? formData.idEstado   ?? null,
       idMunicipio:      res.data.idMunicipio ?? formData.idMunicipio ?? null,
+      idParroquia:      res.data.idParroquia ?? formData.idParroquia ?? null,
+      referencia:       res.data.referencia ?? formData.referencia ?? null,
       // ✅ FIX: Guardar idLocker para poder enriquecer si idEstado es null
       idLocker:         formData.idLocker ?? null,
+      nombreLocker:     res.data.nombreLocker ?? null,
       destinatarioId:        res.data.destinatarioId,
       destinatarioNombre:    res.data.destinatarioNombre,
       destinatarioApellidos: res.data.destinatarioApellidos,
+      destinatarioEmail:     res.data.destinatarioEmail ?? formData.contactoEmail ?? null,
+      destinatarioTelefono:  res.data.destinatarioTelefono ?? formData.contactoTelefono ?? null,
+      destinatarioDocumento: res.data.destinatarioDocumento ?? formData.contactoNumeroIdentificacion ?? null,
+      contactoNombres:       res.data.contactoNombres ?? formData.contactoNombres ?? null,
+      contactoApellidos:     res.data.contactoApellidos ?? formData.contactoApellidos ?? null,
+      contactoEmail:         res.data.contactoEmail ?? formData.contactoEmail ?? null,
+      contactoTelefono:      res.data.contactoTelefono ?? formData.contactoTelefono ?? null,
+      contactoIdentificacion: res.data.contactoIdentificacion ?? formData.contactoNumeroIdentificacion ?? null,
     };
     setDestList((p) => {
       // "Predeterminada" es por destinatario: solo se desmarcan SUS otras direcciones,
@@ -1080,8 +1162,15 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
         : [...p];
       return [...lista, card];
     });
+    if (selectedRecipientId && String(card.destinatarioId) === String(selectedRecipientId)) {
+      handleSelectRecipientId(selectedRecipientId);
+    }
+    searchRecipients(clientId, recipientSearch).then((r) => {
+      if (r.success) setRecipients(r.data);
+    });
     updateData({ destinationAddressId: res.data.id });
     setModal(null);
+    setPreselectedRecipient(null);
     toast.success('Dirección de destino guardada ✅');
   };
 
@@ -1092,7 +1181,11 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
     if (!data.destinationAddressId) e.dest   = 'Selecciona o añade una dirección de destino';
     if (Object.keys(e).length) { setErrors(e); return; }
 
-    const enrichedDestList = destList.map((addr) => {
+    const sourceDest = visibleDestList.some((a) => a.id === data.destinationAddressId)
+      ? visibleDestList
+      : destList;
+
+    const enrichedDestList = sourceDest.map((addr) => {
       if (addr.tipoDireccion === 'store' && !addr.idEstado && addr.idLocker) {
         const tienda = allTiendas.find((t) => t.id === Number(addr.idLocker));
         if (tienda?.idEstado) {
@@ -1135,11 +1228,87 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
           />
           <AddressColumn
             title="Destino" flag="🇻🇪" country="Venezuela"
-            addresses={destList} selectedId={data.destinationAddressId}
+            addresses={visibleDestList} selectedId={data.destinationAddressId}
             loading={loading.dest}
+            headerExtra={
+              (recipients.length > 0 || recipientSearch.trim().length > 0) ? (
+                <div className="recipient-picker">
+                  <label className="recipient-picker__label">
+                    Buscar destinatario / direcciones frecuentes
+                  </label>
+                  <input
+                    type="text"
+                    className="recipient-picker__input"
+                    placeholder="Buscar por nombre, teléfono, cédula o email..."
+                    value={recipientSearch}
+                    onChange={(e) => setRecipientSearch(e.target.value)}
+                  />
+                  <select
+                    className="recipient-picker__select"
+                    value={selectedRecipientId}
+                    onChange={(e) => handleSelectRecipientId(e.target.value)}
+                  >
+                    <option value="">Todos los destinatarios frecuentes ({destList.length} dir.)</option>
+                    {recipients.map((rec) => {
+                      const fullName = `${rec.nombres ?? ''} ${rec.apellidos ?? ''}`.trim() || rec.email || 'Sin nombre';
+                      return (
+                        <option key={rec.id} value={rec.id}>
+                          {fullName} {rec.telefono ? `· ${rec.telefono}` : ''} ({rec.cantidadDirecciones} dir.)
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  {selectedRecipient && (
+                    <div className="recipient-picker__card">
+                      <div className="recipient-picker__meta">
+                        <strong>{`${selectedRecipient.nombres ?? ''} ${selectedRecipient.apellidos ?? ''}`.trim()}</strong>
+                        <span>
+                          {selectedRecipient.email || 'Sin email'}
+                          {selectedRecipient.telefono ? ` · ${selectedRecipient.telefono}` : ''}
+                          {selectedRecipient.documento ? ` · ${selectedRecipient.documento}` : ''}
+                        </span>
+                      </div>
+                      <label className="recipient-picker__label" style={{ marginTop: 8 }}>
+                        Direcciones frecuentes de este destinatario
+                      </label>
+                      <select
+                        className="recipient-picker__select"
+                        disabled={loadingRecipientAddrs}
+                        value={
+                          visibleDestList.some((d) => d.id === data.destinationAddressId)
+                            ? String(data.destinationAddressId)
+                            : ''
+                        }
+                        onChange={(e) => {
+                          if (e.target.value === '__new__') {
+                            setPreselectedRecipient(selectedRecipient);
+                            setModal('dest');
+                          } else if (e.target.value) {
+                            updateData({ destinationAddressId: Number(e.target.value) });
+                            setErrors((p) => ({ ...p, dest: null }));
+                          }
+                        }}
+                      >
+                        <option value="">Seleccione una dirección frecuente...</option>
+                        {visibleDestList.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.alias}{d.line1 ? ` - ${d.line1}` : ''}{d.esPredeterminada ? ' (Predet.)' : ''}
+                          </option>
+                        ))}
+                        <option value="__new__">+ Crear nueva dirección para este destinatario...</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              ) : null
+            }
             onSelect={(id) => { updateData({ destinationAddressId: id }); setErrors((p) => ({ ...p, dest: null })); }}
-            onView={(id) => { const a = destList.find((x) => x.id === id); if (a) setViewDetail({ type: 'dest', data: a }); }}
-            onAdd={() => setModal('dest')}
+            onView={(id) => { const a = visibleDestList.find((x) => x.id === id); if (a) setViewDetail({ type: 'dest', data: a }); }}
+            onAdd={() => {
+              setPreselectedRecipient(selectedRecipient);
+              setModal('dest');
+            }}
             onDelete={(id) => handleDelete('dest', id)}
             onSetDefault={(id) => handleSetDefault('dest', id)}
           />
@@ -1161,7 +1330,14 @@ const Step2Addresses = ({ data, updateData, onNext, onBack, calculating }) => {
         <OriginModal onSave={handleSaveOrigin} onClose={() => setModal(null)} saving={saving} />
       )}
       {modal === 'dest' && (
-        <DestinationModal onSave={handleSaveDestination} onClose={() => setModal(null)} saving={saving} allTiendasProp={allTiendas} clientId={clientId} />
+        <DestinationModal
+          onSave={handleSaveDestination}
+          onClose={() => { setModal(null); setPreselectedRecipient(null); }}
+          saving={saving}
+          allTiendasProp={allTiendas}
+          clientId={clientId}
+          preselectedRecipient={preselectedRecipient}
+        />
       )}
 
       {viewDetail && (

@@ -318,9 +318,29 @@ export default function PaymentPage() {
   // Detalles guía múltiple
   const [showGuiasDetails, setShowGuiasDetails] = useState(false);
 
-  // Nota de crédito
-  const [saldoNotaCredito, setSaldoNotaCredito] = useState(0);
+  // Saldos separados: 1.º Saldo a favor - Sin NC, 2.º Nota de Crédito fiscal
+  const [saldoSinNC, setSaldoSinNC] = useState(0);
+  const [saldoNC, setSaldoNC] = useState(0);
   const [ncLoading, setNcLoading] = useState(false);
+
+  const getDesgloseSaldos = (totalRaw = parseFloat(amount) || 0) => {
+    const total = Math.max(0, totalRaw);
+    const sinNcDisp = Math.max(0, Number(saldoSinNC) || 0);
+    const ncDisp = Math.max(0, Number(saldoNC) || 0);
+    const aplicarSinNC = Math.min(sinNcDisp, total);
+    const restanteTrasSinNC = Math.max(0, total - aplicarSinNC);
+    const aplicarNC = restanteTrasSinNC > 0.005 ? Math.min(ncDisp, restanteTrasSinNC) : 0;
+    const totalCreditoAplicado = aplicarSinNC + aplicarNC;
+    const restante = Math.max(0, total - totalCreditoAplicado);
+    return {
+      sinNcDisp,
+      ncDisp,
+      aplicarSinNC,
+      aplicarNC,
+      totalCreditoAplicado,
+      restante,
+    };
+  };
 
   // P2C — copiar datos bancarios
   const [copiedField, setCopiedField] = useState(null);
@@ -437,7 +457,14 @@ export default function PaymentPage() {
       if (metodos.length > 0) setPaymentMethod(metodos[0].key);
 
       getSaldoNotaCredito().then(res => {
-        if (res.success && res.data?.tieneSaldo) setSaldoNotaCredito(res.data.saldo);
+        if (res.success && res.data?.tieneSaldo) {
+          if (res.data.saldoSinNC !== undefined || res.data.saldoNC !== undefined) {
+            setSaldoSinNC(res.data.saldoSinNC ?? 0);
+            setSaldoNC(res.data.saldoNC ?? 0);
+          } else {
+            setSaldoNC(res.data.saldo ?? 0);
+          }
+        }
       });
 
     } catch (error) {
@@ -544,8 +571,9 @@ export default function PaymentPage() {
       setError('');
       setErrorDetails(null);
 
-      const effectiveAmountC2P = saldoNotaCredito > 0
-        ? (parseFloat(amount) - saldoNotaCredito).toFixed(2)
+      const { aplicarSinNC, aplicarNC, totalCreditoAplicado } = getDesgloseSaldos(parseFloat(amount) || 0);
+      const effectiveAmountC2P = totalCreditoAplicado > 0
+        ? Math.max(0, (parseFloat(amount) || 0) - totalCreditoAplicado).toFixed(2)
         : amount.toString();
       const request = {
         customerId,
@@ -559,7 +587,8 @@ export default function PaymentPage() {
         guiasIds: isMultiplePayment ? paymentData.guiaIds : [paymentData.idGuia],
         isMultiplePayment,
         bancoDestinoKrakenId: p2cBancoDestinoId,
-        ...(saldoNotaCredito > 0 && { montoNotaCredito: saldoNotaCredito }),
+        ...(aplicarSinNC > 0 && { montoSaldoSinNC: Number(aplicarSinNC.toFixed(2)) }),
+        ...(aplicarNC > 0 && { montoNotaCredito: Number(aplicarNC.toFixed(2)) }),
       };
 
       const response = await processMegasoftC2PPayment(request);
@@ -607,8 +636,9 @@ export default function PaymentPage() {
       setError('');
       setErrorDetails(null);
 
-      const effectiveAmountP2C = saldoNotaCredito > 0
-        ? (parseFloat(amount) - saldoNotaCredito).toFixed(2)
+      const { aplicarSinNC, aplicarNC, totalCreditoAplicado } = getDesgloseSaldos(parseFloat(amount) || 0);
+      const effectiveAmountP2C = totalCreditoAplicado > 0
+        ? Math.max(0, (parseFloat(amount) || 0) - totalCreditoAplicado).toFixed(2)
         : amount.toString();
       const request = {
         customerId,
@@ -622,7 +652,8 @@ export default function PaymentPage() {
         guiasIds: isMultiplePayment ? paymentData.guiaIds : [paymentData.idGuia],
         isMultiplePayment,
         bancoDestinoKrakenId: p2cBancoDestinoId,
-        ...(saldoNotaCredito > 0 && { montoNotaCredito: saldoNotaCredito }),
+        ...(aplicarSinNC > 0 && { montoSaldoSinNC: Number(aplicarSinNC.toFixed(2)) }),
+        ...(aplicarNC > 0 && { montoNotaCredito: Number(aplicarNC.toFixed(2)) }),
       };
 
       const response = await processMegasoftP2CPayment(request);
@@ -671,8 +702,9 @@ export default function PaymentPage() {
       setError('');
       setErrorDetails(null);
 
-      const effectiveAmountDI = saldoNotaCredito > 0
-        ? (parseFloat(amount) - saldoNotaCredito).toFixed(2)
+      const { aplicarSinNC, aplicarNC, totalCreditoAplicado } = getDesgloseSaldos(parseFloat(amount) || 0);
+      const effectiveAmountDI = totalCreditoAplicado > 0
+        ? Math.max(0, (parseFloat(amount) || 0) - totalCreditoAplicado).toFixed(2)
         : amount.toString();
       const request = {
         customerId,
@@ -685,7 +717,8 @@ export default function PaymentPage() {
         idGuia: isMultiplePayment ? paymentData.guiaIds[0] : paymentData.idGuia,
         guiasIds: isMultiplePayment ? paymentData.guiaIds : [paymentData.idGuia],
         isMultiplePayment,
-        ...(saldoNotaCredito > 0 && { montoNotaCredito: saldoNotaCredito }),
+        ...(aplicarSinNC > 0 && { montoSaldoSinNC: Number(aplicarSinNC.toFixed(2)) }),
+        ...(aplicarNC > 0 && { montoNotaCredito: Number(aplicarNC.toFixed(2)) }),
       };
 
       const response = await processMegasoftDIAutorizar(request);
@@ -738,13 +771,15 @@ export default function PaymentPage() {
       setError('');
       setErrorDetails(null);
 
+      const { aplicarSinNC, aplicarNC } = getDesgloseSaldos(parseFloat(amount) || 0);
       const response = await processMegasoftDIConfirmar({
         control: diControl,
         pagoId: diPagoId,
         codigoOtp: otpCode,
         customerId,
         telefonoCliente: diIdMethod === 'telefono' ? buildTelefonoLocal() : null,
-        ...(saldoNotaCredito > 0 && { montoNotaCredito: saldoNotaCredito }),
+        ...(aplicarSinNC > 0 && { montoSaldoSinNC: Number(aplicarSinNC.toFixed(2)) }),
+        ...(aplicarNC > 0 && { montoNotaCredito: Number(aplicarNC.toFixed(2)) }),
       });
 
       if (response.success) {
@@ -792,8 +827,9 @@ export default function PaymentPage() {
       setError('');
       setErrorDetails(null);
 
-      const effectiveAmountCI = saldoNotaCredito > 0
-        ? (parseFloat(amount) - saldoNotaCredito).toFixed(2)
+      const { aplicarSinNC, aplicarNC, totalCreditoAplicado } = getDesgloseSaldos(parseFloat(amount) || 0);
+      const effectiveAmountCI = totalCreditoAplicado > 0
+        ? Math.max(0, (parseFloat(amount) || 0) - totalCreditoAplicado).toFixed(2)
         : amount.toString();
       const request = {
         customerId,
@@ -806,7 +842,8 @@ export default function PaymentPage() {
         idGuia: isMultiplePayment ? paymentData.guiaIds[0] : paymentData.idGuia,
         guiasIds: isMultiplePayment ? paymentData.guiaIds : [paymentData.idGuia],
         isMultiplePayment,
-        ...(saldoNotaCredito > 0 && { montoNotaCredito: saldoNotaCredito }),
+        ...(aplicarSinNC > 0 && { montoSaldoSinNC: Number(aplicarSinNC.toFixed(2)) }),
+        ...(aplicarNC > 0 && { montoNotaCredito: Number(aplicarNC.toFixed(2)) }),
       };
 
       const response = await processMegasoftCreditoInmediato(request);
@@ -1080,8 +1117,9 @@ export default function PaymentPage() {
         return;
       }
 
-      const effectiveAmountTC = saldoNotaCredito > 0
-        ? (parseFloat(amount) - saldoNotaCredito).toFixed(2)
+      const { aplicarSinNC, aplicarNC, totalCreditoAplicado } = getDesgloseSaldos(parseFloat(amount) || 0);
+      const effectiveAmountTC = totalCreditoAplicado > 0
+        ? Math.max(0, (parseFloat(amount) || 0) - totalCreditoAplicado).toFixed(2)
         : amount.toString();
       const response = await megasoftTCCobrar({
         customerId: `${idType}${idNumber}`,
@@ -1093,7 +1131,8 @@ export default function PaymentPage() {
         idGuia: isMultiplePayment ? paymentData.guiaIds[0] : paymentData.idGuia,
         guiasIds: isMultiplePayment ? paymentData.guiaIds : [paymentData.idGuia],
         isMultiplePayment,
-        ...(saldoNotaCredito > 0 && { montoNotaCredito: saldoNotaCredito }),
+        ...(aplicarSinNC > 0 && { montoSaldoSinNC: Number(aplicarSinNC.toFixed(2)) }),
+        ...(aplicarNC > 0 && { montoNotaCredito: Number(aplicarNC.toFixed(2)) }),
       });
 
       if (response.success) {
@@ -1203,24 +1242,38 @@ export default function PaymentPage() {
   );
 
   const handlePagarConNC = async () => {
-    if (!paymentData?.idGuia) return;
+    if (!paymentData?.idGuia && !paymentData?.guiaIds?.length) return;
     setNcLoading(true);
     try {
-      const result = await pagarConNotaCredito(paymentData.idGuia);
+      const payload = isMultiplePayment
+        ? {
+            idGuia: paymentData.guiaIds[0],
+            guiasIds: paymentData.guiaIds,
+            isMultiplePayment: true,
+          }
+        : { idGuia: paymentData.idGuia };
+      const result = await pagarConNotaCredito(payload);
       if (!result.success) {
         toast.error(result.message || 'No se pudo procesar el saldo a favor');
         return;
       }
       if (result.pagadoCompleto) {
-        setPaymentReference('NC');
+        setPaymentReference(result.montoAplicadoSinNC > 0 && result.montoAplicadoNC === 0 ? 'USO-SIN-NC' : 'NC');
         setPaymentVoucher('');
-        setPaymentMethodLabel('Saldo a favor');
+        setPaymentMethodLabel(
+          result.montoAplicadoSinNC > 0 && result.montoAplicadoNC === 0
+            ? 'Saldo a favor (Sin NC)'
+            : result.montoAplicadoSinNC > 0 && result.montoAplicadoNC > 0
+              ? 'Saldo a favor (Sin NC) + Nota de Crédito'
+              : 'Nota de Crédito'
+        );
         setStep('success');
       } else {
-        // Pago parcial: deducir saldo y mostrar métodos para el restante
-        setSaldoNotaCredito(0);
+        // Pago parcial: deducir saldos aplicados y mostrar métodos para el restante
+        setSaldoSinNC(prev => Math.max(0, prev - (result.montoAplicadoSinNC || 0)));
+        setSaldoNC(prev => Math.max(0, prev - (result.montoAplicadoNC || 0)));
         setAmount(result.restante.toFixed(2));
-        toast.success(`Se aplicaron Bs. ${result.montoAplicado.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de tu saldo a favor`);
+        toast.success(`Se aplicaron Bs. ${result.montoAplicado.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de tu saldo`);
         setStep('form');
       }
     } finally {
@@ -1230,9 +1283,17 @@ export default function PaymentPage() {
 
   const renderMethodSelection = () => {
     const totalAmount = parseFloat(amount) || 0;
-    const ncCubreTotal = saldoNotaCredito >= totalAmount && totalAmount > 0;
-    const ncParcial = saldoNotaCredito > 0 && saldoNotaCredito < totalAmount;
-    const restanteConNC = ncParcial ? Math.max(0, totalAmount - saldoNotaCredito) : totalAmount;
+    const {
+      sinNcDisp,
+      ncDisp,
+      aplicarSinNC,
+      aplicarNC,
+      totalCreditoAplicado,
+      restante: restanteConNC,
+    } = getDesgloseSaldos(totalAmount);
+    const ncCubreTotal = totalCreditoAplicado >= totalAmount && totalAmount > 0;
+    const ncParcial = totalCreditoAplicado > 0 && totalCreditoAplicado < totalAmount;
+    const tieneAlgunSaldo = sinNcDisp > 0 || ncDisp > 0;
 
     return (
     <div className={styles.methodContainer}>
@@ -1243,16 +1304,38 @@ export default function PaymentPage() {
           : 'Elige cómo deseas realizar el pago para tu guía'}
       </p>
 
-      {saldoNotaCredito > 0 && (
+      {tieneAlgunSaldo && (
         <div className={styles.ncBanner}>
           <IoCardOutline size={22} className={styles.ncBannerIcon} />
           <div className={styles.ncBannerText}>
-            <span className={styles.ncBannerLabel}>
-              Saldo disponible: <strong>Bs. {saldoNotaCredito.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-            </span>
+            {sinNcDisp > 0 && (
+              <span className={styles.ncBannerLabel}>
+                1. Saldo a favor (Sin NC): <strong>Bs. {sinNcDisp.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                {ncParcial && aplicarSinNC > 0 && (
+                  <small style={{ marginLeft: '6px', opacity: 0.85 }}>
+                    (se aplican Bs. {aplicarSinNC.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                  </small>
+                )}
+              </span>
+            )}
+            {ncDisp > 0 && (
+              <span className={styles.ncBannerLabel}>
+                {sinNcDisp > 0 ? '2. ' : ''}Nota de Crédito: <strong>Bs. {ncDisp.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                {ncParcial && aplicarNC > 0 && (
+                  <small style={{ marginLeft: '6px', opacity: 0.85 }}>
+                    (se aplican Bs. {aplicarNC.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                  </small>
+                )}
+                {sinNcDisp > 0 && aplicarNC === 0 && (
+                  <small style={{ marginLeft: '6px', opacity: 0.75 }}>
+                    (no se consumirá; cubre el Saldo Sin NC)
+                  </small>
+                )}
+              </span>
+            )}
             {ncParcial && (
               <span className={styles.ncBannerSub}>
-                Por pagar: Bs. {restanteConNC.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                Por pagar con otro método: <strong>Bs. {restanteConNC.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
               </span>
             )}
           </div>
@@ -2001,7 +2084,7 @@ export default function PaymentPage() {
           <label>Monto a Pagar</label>
           <input
             type="text"
-            value={formatBolivar(saldoNotaCredito > 0 ? Math.max(0, parseFloat(amount) - saldoNotaCredito) : parseFloat(amount))}
+            value={formatBolivar(getDesgloseSaldos(parseFloat(amount) || 0).restante)}
             disabled
             className={styles.disabled}
           />
